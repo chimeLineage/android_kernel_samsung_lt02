@@ -3010,7 +3010,9 @@ static int reboot_notifier_func(struct notifier_block *this,
 {
 	unsigned char data;
 	pr_info("reboot notifier...\n");
-	if (cmd && (0 == strcmp(cmd, "recovery"))) {
+	/* O bootloader nao tem modo pra "bootloader" e boota o sistema de novo; o init
+	 * do Oreo reinicia com esse alvo no panic, entao vai pro recovery (adb). */
+	if (cmd && (0 == strcmp(cmd, "recovery") || 0 == strcmp(cmd, "bootloader"))) {
 		pr_info("Enter recovery mode\n");
 		data = pm800_extern_read(PM80X_BASE_PAGE, 0xef);
 		pm800_extern_write(PM80X_BASE_PAGE,

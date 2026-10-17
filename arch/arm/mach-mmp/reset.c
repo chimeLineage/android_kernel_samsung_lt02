@@ -348,10 +348,12 @@ static void do_wdt_reset(const char *cmd)
 	readl(MPMU_WDTPCR);
 
 	if (cpu_is_pxa910() || cpu_is_pxa988() || cpu_is_pxa986()) {
-		if (cmd && !strcmp(cmd, "recovery")) {
+		/* "bootloader" vai pro recovery, como no reboot_notifier do board-lt02 */
+		if (cmd && (!strcmp(cmd, "recovery") || !strcmp(cmd, "bootloader"))) {
+			const char *reco = "recovery";
 			for (i = 0, backup = 0; i < 4; i++) {
 				backup <<= 8;
-				backup |= *(cmd + i);
+				backup |= *(reco + i);
 			}
 			do {
 				writel(backup, REG_RTC_BR0);
