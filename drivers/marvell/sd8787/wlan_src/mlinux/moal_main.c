@@ -6140,6 +6140,12 @@ module_param(hw_test, int, 0);
 MODULE_PARM_DESC(hw_test, "0: Disable hardware test; 1: Enable hardware test");
 module_param(fw_name, charp, 0);
 MODULE_PARM_DESC(fw_name, "Firmware name");
+/* O Android grava aqui o firmware de cada modo (fwreload) e falha se o arquivo
+ * nao existe. O SD8787 usa o mesmo firmware uapsta nos tres modos, entao o
+ * valor so fica registrado. */
+static char firmware_path[256];
+module_param_string(firmware_path, firmware_path, sizeof(firmware_path), 0644);
+MODULE_PARM_DESC(firmware_path, "Firmware pedido pelo Android (ignorado)");
 module_param(req_fw_nowait, int, 0);
 MODULE_PARM_DESC(req_fw_nowait,
 		 "0: Use request_firmware API; 1: Use request_firmware_nowait API");
