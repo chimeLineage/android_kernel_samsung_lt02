@@ -145,6 +145,16 @@ config MACH_LT02
 		Say 'Y' here if you want to support the Marvell PXA986-based
 		LT02 Development Board.
 
+config LT02_BOOTGUARD
+	bool "LT02 bring-up: a boot that does not finish lands in recovery"
+	depends on MACH_LT02 && MFD_88PM800
+	default n
+	help
+	  Arms the recovery markers (PMIC 0xEF bit 0 and the "reco" in RTC_BR0) at boot,
+	  and userspace disarms them through /sys/module/lt02_bootguard/parameters/armed
+	  once the boot finishes. A panic, which restarts without the reboot notifier,
+	  then lands in recovery instead of a boot loop. For bring-up only.
+
 config MACH_COCOA7
 	bool "Samsung's PXA986 COCOA7 Development Board"
 	select CPU_PXA988

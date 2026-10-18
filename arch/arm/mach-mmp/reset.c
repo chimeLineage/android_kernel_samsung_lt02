@@ -453,3 +453,81 @@ void mmp_arch_reset(char mode, const char *cmd)
 		break;
 	}
 }
+
+#ifdef CONFIG_LT02_BOOTGUARD
+/*
+ * Bring-up: a boot that does not finish lands in TWRP. A panic restarts through
+ * emergency_restart(), which skips the reboot notifier (PMIC 0xEF bit 0) and passes no
+ * command (no "reco" in RTC_BR0), so the bootloader boots the system again and a panic that
+ * repeats is a boot loop only the buttons get out of. Both recovery markers are armed once
+ * the PMIC answers; userspace disarms them when sys.boot_completed=1, through
+ * /sys/module/lt02_bootguard/parameters/armed.
+ */
+#undef MODULE_PARAM_PREFIX
+#define MODULE_PARAM_PREFIX "lt02_bootguard."
+
+static int bootguard_armed;
+static u32 bootguard_br0;	/* RTC_BR0 before arming, put back on disarm */
+
+static int bootguard_set(int on)
+{
+	const char *reco = "recovery";
+	u32 br0 = bootguard_br0;
+	int i, data;
+
+	if (on && bootguard_armed)
+		return 0;	/* arming twice would keep "reco" as the value to put back */
+	data = pm800_extern_read(PM80X_BASE_PAGE, 0xef);
+	if (data < 0)
+		return data;
+	data = on ? (data | 0x1) : (data & 0xfe);
+	if (pm800_extern_write(PM80X_BASE_PAGE, 0xef, data) < 0)
+		return -EIO;
+	if (on) {
+		bootguard_br0 = readl(REG_RTC_BR0);
+		for (i = 0, br0 = 0; i < 4; i++)
+			br0 = (br0 << 8) | reco[i];
+	}
+	for (i = 0; i < 10 && readl(REG_RTC_BR0) != br0; i++)
+		writel(br0, REG_RTC_BR0);
+	if (readl(REG_RTC_BR0) != br0)
+		return -EIO;
+	bootguard_armed = on;
+	pr_info("lt02_bootguard: %s (PMIC 0xEF=0x%02x, RTC_BR0=0x%08x)\n",
+		on ? "armed" : "disarmed", data, br0);
+	return 0;
+}
+
+static int bootguard_param_set(const char *val, const struct kernel_param *kp)
+{
+	int on, ret;
+
+	ret = kstrtoint(val, 0, &on);
+	if (ret)
+		return ret;
+	if (on != 0 && on != 1)
+		return -EINVAL;
+	return bootguard_set(on);
+}
+
+static int bootguard_param_get(char *buf, const struct kernel_param *kp)
+{
+	return sprintf(buf, "%d", bootguard_armed);
+}
+
+static struct kernel_param_ops bootguard_ops = {
+	.set = bootguard_param_set,
+	.get = bootguard_param_get,
+};
+module_param_cb(armed, &bootguard_ops, NULL, 0644);
+
+static int __init bootguard_init(void)
+{
+	int ret = bootguard_set(1);
+
+	if (ret)
+		pr_err("lt02_bootguard: not armed (%d), a panic boots the system again\n", ret);
+	return 0;
+}
+late_initcall(bootguard_init);
+#endif
