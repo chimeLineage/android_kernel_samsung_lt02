@@ -469,6 +469,12 @@ void mmp_arch_reset(char mode, const char *cmd)
 static int bootguard_armed;
 static u32 bootguard_br0;	/* RTC_BR0 before arming, put back on disarm */
 
+/* plat-pxa/panic.c skips the EMMD indicator while armed */
+bool lt02_bootguard_armed(void)
+{
+	return bootguard_armed;
+}
+
 static int bootguard_set(int on)
 {
 	const char *reco = "recovery";

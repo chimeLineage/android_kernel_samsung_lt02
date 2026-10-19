@@ -20,6 +20,12 @@
 #include <asm/hardware/gic.h>
 #include <mach/addr-map.h>
 
+#ifdef CONFIG_LT02_BOOTGUARD
+bool lt02_bootguard_armed(void);
+#else
+static inline bool lt02_bootguard_armed(void) { return false; }
+#endif
+
 static int has_died;
 static void *indicator;
 static DEFINE_RAW_SPINLOCK(panic_lock);
@@ -41,7 +47,14 @@ panic_flush(struct notifier_block *this, unsigned long event, void *ptr)
 
 	printk(KERN_EMERG "EMMD: ready to flush cache\n");
 	memset(indicator, 0 ,PAGE_SIZE);
-	*(unsigned long *)indicator = 0x454d4d44;
+	/*
+	 * With the bring-up bootguard armed the bootloader has to act on the recovery
+	 * markers; seeing the EMMD indicator it boots the system again (lt02wifi panics
+	 * of 19/10 came back to the system with both markers set, while a "reboot
+	 * recovery", which writes no indicator, lands in TWRP).
+	 */
+	if (!lt02_bootguard_armed())
+		*(unsigned long *)indicator = 0x454d4d44;
 
 	crash_update(NULL);
 
