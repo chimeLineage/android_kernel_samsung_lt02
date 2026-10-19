@@ -1539,10 +1539,24 @@ static ssize_t enable_store(struct device *pdev, struct device_attribute *attr,
 		printk(KERN_DEBUG "usb: %s next cmd : usb_add_config\n",
 				__func__);
 
+		/*
+		 * As in AOSP android-3.4: ffs and adb hold the gadget disabled
+		 * until their daemon opens them. Without these hooks enabling
+		 * "adb" before adbd runs binds ffs with no ffs_data (NULL in
+		 * ffs_function_bind_config, lt02wifi build #15).
+		 */
+		list_for_each_entry(f, &dev->enabled_functions, enabled_list) {
+			if (f->enable)
+				f->enable(f);
+		}
 		android_enable(dev);
 		dev->enabled = true;
 	} else if (!enabled && dev->enabled) {
 		android_disable(dev);
+		list_for_each_entry(f, &dev->enabled_functions, enabled_list) {
+			if (f->disable)
+				f->disable(f);
+		}
 		usb_ep_autoconfig_reset(cdev->gadget);
 		dev->enabled = false;
 	} else {
