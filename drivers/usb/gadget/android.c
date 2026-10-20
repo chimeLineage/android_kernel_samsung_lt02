@@ -266,23 +266,19 @@ static void ffs_function_enable(struct android_usb_function *f)
 {
 	struct android_dev *dev = _android_dev;
 	struct functionfs_config *config = f->config;
-	int ret = 0;
 
 	config->enabled = true;
 
-	/* Disable the gadget until the function is ready */
-	if (!config->opened) {
+	/*
+	 * Disable the gadget until the function is ready. When userspace
+	 * already passed its descriptors, functionfs_ready_callback() bound
+	 * ffs and set FFS_FL_BOUND, so a second functionfs_bind() here could
+	 * only trip its WARN_ON and return -EBADFD (lt02wifi 17.1 build #6,
+	 * adbd up before "mtp,adb" was enabled). AOSP android-3.4 has no
+	 * second bind.
+	 */
+	if (!config->opened)
 		android_disable(dev);
-	} else {
-		/*
-		 * Call functionfs_bind to handle the case where userspace
-		 * passed descriptors before updating enabled functions list
-		 */
-		ret = functionfs_bind(config->data, dev->cdev);
-		if (ret)
-			pr_err("%s: functionfs_bind failed (%d)\n", __func__,
-									ret);
-	}
 }
 
 static void ffs_function_disable(struct android_usb_function *f)
