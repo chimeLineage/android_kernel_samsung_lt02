@@ -405,6 +405,8 @@
 #define __NR_process_vm_readv		(__NR_SYSCALL_BASE+376)
 #define __NR_process_vm_writev		(__NR_SYSCALL_BASE+377)
 #define __NR_seccomp			(__NR_SYSCALL_BASE+383)
+/* 384 (getrandom) nao ligada; a numeracao segue a do mainline e a da bionic */
+#define __NR_memfd_create		(__NR_SYSCALL_BASE+385)
 
 /*
  * The following SWIs are ARM private.
