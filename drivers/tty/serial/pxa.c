@@ -131,6 +131,20 @@ static inline void stop_dma(struct uart_pxa_port *up, int read)
 	spin_unlock_irqrestore(&up->port.lock, flags);
 }
 
+/*
+ * uart_port.sysrq only exists with a serial console or SUPPORT_SYSRQ
+ * (include/linux/serial_core.h); without them no sysrq is pending and
+ * the DMA receive paths take the plain tty_insert_flip_string() branch.
+ */
+static inline int pxa_uart_sysrq_pending(struct uart_pxa_port *up)
+{
+#if defined(CONFIG_SERIAL_CORE_CONSOLE) || defined(SUPPORT_SYSRQ)
+	return up->port.sysrq != 0;
+#else
+	return 0;
+#endif
+}
+
 static void pxa_uart_transmit_dma(int channel, void *data);
 static void pxa_uart_receive_dma(int channel, void *data);
 static void pxa_uart_transmit_dma_start(struct uart_pxa_port *up, int count);
@@ -358,7 +372,7 @@ dma_receive_chars(struct uart_pxa_port *up, int *status)
 	 */
 	count = DTADR(up->rxdma) - up->rxdma_addr_phys;
 	tmp = up->rxdma_addr;
-	if (up->port.sysrq) {
+	if (pxa_uart_sysrq_pending(up)) {
 		while (count > 0) {
 			if (!uart_handle_sysrq_char(&up->port, *tmp)) {
 				uart_insert_char(&up->port, *status,
@@ -653,7 +667,7 @@ static void pxa_uart_receive_dma(int channel, void *data)
 	}
 
 	count = DTADR(channel) - up->rxdma_addr_phys;
-	if (up->port.sysrq) {
+	if (pxa_uart_sysrq_pending(up)) {
 		while (count > 0) {
 			if (!uart_handle_sysrq_char(&up->port, *tmp)) {
 				tty_insert_flip_char(tty, *tmp, TTY_NORMAL);
